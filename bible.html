@@ -3,268 +3,193 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="theme-color" content="#2B5797">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The 15-Minute Bible</title>
   <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; font-family: Georgia, serif; background: #FAFAFA; }
+    * { box-sizing: border-box; }
+    body { 
+      margin: 0; 
+      font-family: Georgia, serif; 
+      background: #FAFAFA;
+      padding: 20px;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    .header { text-align: center; margin-bottom: 24px; }
+    .header h1 { font-size: 24px; color: #2B5797; margin: 0 0 4px 0; font-weight: normal; }
+    .header p { color: #888; font-size: 14px; margin: 0; }
+    .nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 24px; }
+    .nav button { background: none; border: 1px solid #DDD; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 18px; }
+    .nav-date { text-align: center; }
+    .nav-weekday { font-size: 18px; font-weight: bold; }
+    .nav-full { font-size: 14px; color: #666; }
+    .today-btn { text-align: center; margin-bottom: 20px; }
+    .today-btn button { background: #2B5797; color: white; border: none; border-radius: 6px; padding: 8px 20px; cursor: pointer; font-size: 14px; }
+    .progress { background: #E8F0F7; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; text-align: center; }
+    .progress-text { font-size: 14px; color: #2B5797; }
+    .progress-bar { height: 6px; background: #D0E0F0; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #2B5797; border-radius: 3px; transition: width 0.3s ease; }
+    .readings { display: flex; flex-direction: column; gap: 12px; }
+    .card { border-radius: 10px; padding: 16px; cursor: pointer; border-left: 4px solid; transition: opacity 0.2s ease; }
+    .card.complete { opacity: 0.6; }
+    .card-inner { display: flex; justify-content: space-between; align-items: flex-start; }
+    .card-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .card-reading { font-size: 20px; font-weight: bold; color: #333; text-decoration: none; }
+    .card-reading.complete { text-decoration: line-through; }
+    .card-cycle { font-size: 11px; color: #888; margin-top: 8px; }
+    .checkbox { width: 28px; height: 28px; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; }
+    .footer { margin-top: 24px; text-align: center; font-size: 12px; color: #AAA; }
   </style>
 </head>
 <body>
-  <div id="root"></div>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <div class="header">
+    <h1>The 15-Minute Bible</h1>
+    <p id="day-info"></p>
+  </div>
+
+  <div class="nav">
+    <button id="prev-btn">←</button>
+    <div class="nav-date">
+      <div class="nav-weekday" id="weekday"></div>
+      <div class="nav-full" id="full-date"></div>
+    </div>
+    <button id="next-btn">→</button>
+  </div>
+
+  <div class="today-btn" id="today-container" style="display:none;">
+    <button id="today-btn">Go to Today</button>
+  </div>
+
+  <div class="progress">
+    <span class="progress-text" id="progress-text">0/5 readings complete</span>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <div class="readings" id="readings"></div>
+
+  <div class="footer">Tap a reading to mark complete</div>
+
   <script>
-    const { useState } = React;
-
-```
-// Book data: [name, chapters]
-const GOSPELS_ACTS = [
-  ['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28]
-];
-
-const PENTATEUCH_HISTORY = [
-  ['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34],
-  ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24],
-  ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36],
-  ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10]
-];
-
-const EPISTLES = [
-  ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6],
-  ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5],
-  ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3],
-  ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3],
-  ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]
-];
-
-const WISDOM_POETRY = [
-  ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8]
-];
-
-const PROPHETS = [
-  ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12],
-  ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7],
-  ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]
-];
-
-const LISTS = [
-  { name: 'Gospels & Acts', books: GOSPELS_ACTS, color: '#E8F4E8', accent: '#4A7C4A' },
-  { name: 'Pentateuch & History', books: PENTATEUCH_HISTORY, color: '#FFF8E8', accent: '#8B7355' },
-  { name: 'Epistles', books: EPISTLES, color: '#F0E8F4', accent: '#6B5B7A' },
-  { name: 'Wisdom & Poetry', books: WISDOM_POETRY, color: '#E8F0F4', accent: '#4A6B7C' },
-  { name: 'Prophets', books: PROPHETS, color: '#F4E8E8', accent: '#7C4A4A' }
-];
-
-function buildLookup(books) {
-  const lookup = [];
-  for (const [book, chapters] of books) {
-    for (let ch = 1; ch <= chapters; ch++) {
-      lookup.push(book + ' ' + ch);
-    }
-  }
-  return lookup;
-}
-
-const LOOKUPS = LISTS.map(list => buildLookup(list.books));
-const LIST_LENGTHS = LOOKUPS.map(l => l.length);
-
-function getDayOfYear(date) {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const diff = date - start;
-  return Math.floor(diff / 86400000);
-}
-
-function getReading(listIndex, dayOfYear) {
-  const idx = (dayOfYear - 1) % LIST_LENGTHS[listIndex];
-  return LOOKUPS[listIndex][idx];
-}
-
-function getBibleGatewayUrl(reading) {
-  return 'https://www.biblegateway.com/passage/?search=' + encodeURIComponent(reading) + '&version=CSB';
-}
-
-// Load completed state from localStorage
-function loadCompleted() {
-  try {
-    const saved = localStorage.getItem('bible-completed');
-    return saved ? JSON.parse(saved) : {};
-  } catch (e) {
-    return {};
-  }
-}
-
-// Save completed state to localStorage
-function saveCompleted(completed) {
-  try {
-    localStorage.setItem('bible-completed', JSON.stringify(completed));
-  } catch (e) {}
-}
-
-function App() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [completed, setCompleted] = useState(loadCompleted);
-  
-  const dayOfYear = getDayOfYear(selectedDate);
-  const isToday = selectedDate.toDateString() === new Date().toDateString();
-  
-  const readings = LISTS.map((list, i) => {
-    const reading = getReading(i, dayOfYear);
-    return {
-      ...list,
-      reading,
-      url: getBibleGatewayUrl(reading),
-      listLength: LIST_LENGTHS[i],
-      position: ((dayOfYear - 1) % LIST_LENGTHS[i]) + 1
+    var BOOKS = {
+      gospels: [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28]],
+      history: [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34],
+                ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24],
+                ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36],
+                ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10]],
+      epistles: [['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6],
+                 ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5],
+                 ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3],
+                 ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3],
+                 ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]],
+      wisdom: [['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8]],
+      prophets: [['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12],
+                 ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7],
+                 ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]]
     };
-  });
 
-  const toggleComplete = (index) => {
-    const key = dayOfYear + '-' + index;
-    const newCompleted = { ...completed, [key]: !completed[key] };
-    setCompleted(newCompleted);
-    saveCompleted(newCompleted);
-  };
+    var LISTS = [
+      { key: 'gospels', name: 'Gospels & Acts', color: '#E8F4E8', accent: '#4A7C4A' },
+      { key: 'history', name: 'Pentateuch & History', color: '#FFF8E8', accent: '#8B7355' },
+      { key: 'epistles', name: 'Epistles', color: '#F0E8F4', accent: '#6B5B7A' },
+      { key: 'wisdom', name: 'Wisdom & Poetry', color: '#E8F0F4', accent: '#4A6B7C' },
+      { key: 'prophets', name: 'Prophets', color: '#F4E8E8', accent: '#7C4A4A' }
+    ];
 
-  const goToToday = () => setSelectedDate(new Date());
-  const goToPrev = () => setSelectedDate(new Date(selectedDate.getTime() - 86400000));
-  const goToNext = () => setSelectedDate(new Date(selectedDate.getTime() + 86400000));
-
-  const completedCount = readings.filter((_, i) => completed[dayOfYear + '-' + i]).length;
-
-  return React.createElement('div', { 
-    style: { 
-      fontFamily: 'Georgia, serif',
-      maxWidth: '500px',
-      margin: '0 auto',
-      padding: '20px',
-      background: '#FAFAFA',
-      minHeight: '100vh'
+    var LOOKUPS = {};
+    for (var i = 0; i < LISTS.length; i++) {
+      var key = LISTS[i].key;
+      var books = BOOKS[key];
+      var lookup = [];
+      for (var j = 0; j < books.length; j++) {
+        for (var ch = 1; ch <= books[j][1]; ch++) {
+          lookup.push(books[j][0] + ' ' + ch);
+        }
+      }
+      LOOKUPS[key] = lookup;
     }
-  },
-    // Header
-    React.createElement('div', { style: { textAlign: 'center', marginBottom: '24px' } },
-      React.createElement('h1', { 
-        style: { fontSize: '24px', color: '#2B5797', margin: '0 0 4px 0', fontWeight: 'normal' }
-      }, 'The 15-Minute Bible'),
-      React.createElement('p', { style: { color: '#888', fontSize: '14px', margin: 0 } },
-        'Day ' + dayOfYear + ' of ' + (new Date(selectedDate.getFullYear(), 11, 31).getDate() === 31 ? 365 : 366)
-      )
-    ),
 
-    // Date Navigation
-    React.createElement('div', { 
-      style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '24px' }
-    },
-      React.createElement('button', {
-        onClick: goToPrev,
-        style: { background: 'none', border: '1px solid #DDD', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '18px' }
-      }, '←'),
-      React.createElement('div', { style: { textAlign: 'center' } },
-        React.createElement('div', { style: { fontSize: '18px', fontWeight: 'bold' } },
-          selectedDate.toLocaleDateString('en-US', { weekday: 'long' })
-        ),
-        React.createElement('div', { style: { fontSize: '14px', color: '#666' } },
-          selectedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-        )
-      ),
-      React.createElement('button', {
-        onClick: goToNext,
-        style: { background: 'none', border: '1px solid #DDD', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '18px' }
-      }, '→')
-    ),
+    var selectedDate = new Date();
+    var completed = {};
 
-    // Today button
-    !isToday && React.createElement('div', { style: { textAlign: 'center', marginBottom: '20px' } },
-      React.createElement('button', {
-        onClick: goToToday,
-        style: { background: '#2B5797', color: 'white', border: 'none', borderRadius: '6px', padding: '8px 20px', cursor: 'pointer', fontSize: '14px' }
-      }, 'Go to Today')
-    ),
+    function getDayOfYear(date) {
+      var start = new Date(date.getFullYear(), 0, 0);
+      return Math.floor((date - start) / 86400000);
+    }
 
-    // Progress
-    React.createElement('div', { 
-      style: { background: '#E8F0F7', borderRadius: '8px', padding: '12px 16px', marginBottom: '20px', textAlign: 'center' }
-    },
-      React.createElement('span', { style: { fontSize: '14px', color: '#2B5797' } },
-        completedCount + '/5 readings complete'
-      ),
-      React.createElement('div', {
-        style: { height: '6px', background: '#D0E0F0', borderRadius: '3px', marginTop: '8px', overflow: 'hidden' }
-      },
-        React.createElement('div', {
-          style: { height: '100%', width: (completedCount / 5) * 100 + '%', background: '#2B5797', borderRadius: '3px', transition: 'width 0.3s ease' }
-        })
-      )
-    ),
+    function getReading(key, day) {
+      var lookup = LOOKUPS[key];
+      var idx = ((day - 1) % lookup.length + lookup.length) % lookup.length;
+      return { reading: lookup[idx], position: idx + 1, total: lookup.length };
+    }
 
-    // Readings
-    React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-      readings.map((item, index) => {
-        const isComplete = completed[dayOfYear + '-' + index];
-        return React.createElement('div', {
-          key: index,
-          onClick: () => toggleComplete(index),
-          style: {
-            background: item.color,
-            borderRadius: '10px',
-            padding: '16px',
-            cursor: 'pointer',
-            borderLeft: '4px solid ' + item.accent,
-            opacity: isComplete ? 0.6 : 1,
-            transition: 'all 0.2s ease'
-          }
-        },
-          React.createElement('div', { 
-            style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }
-          },
-            React.createElement('div', null,
-              React.createElement('div', { 
-                style: { fontSize: '12px', color: item.accent, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }
-              }, item.name),
-              React.createElement('a', {
-                href: item.url,
-                target: '_blank',
-                rel: 'noopener noreferrer',
-                onClick: (e) => e.stopPropagation(),
-                style: { fontSize: '20px', fontWeight: 'bold', color: '#333', textDecoration: isComplete ? 'line-through' : 'none' }
-              }, item.reading)
-            ),
-            React.createElement('div', {
-              style: {
-                width: '28px',
-                height: '28px',
-                borderRadius: '50%',
-                border: '2px solid ' + item.accent,
-                background: isComplete ? item.accent : 'white',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                fontSize: '16px'
-              }
-            }, isComplete ? '✓' : '')
-          ),
-          React.createElement('div', { 
-            style: { fontSize: '11px', color: '#888', marginTop: '8px' }
-          }, 'Chapter ' + item.position + ' of ' + item.listLength + ' in cycle')
-        );
-      })
-    ),
+    function render() {
+      var day = getDayOfYear(selectedDate);
+      var isToday = selectedDate.toDateString() === new Date().toDateString();
 
-    // Footer
-    React.createElement('div', { 
-      style: { marginTop: '24px', textAlign: 'center', fontSize: '12px', color: '#AAA' }
-    }, 'Tap a reading to mark complete')
-  );
-}
+      document.getElementById('day-info').textContent = 'Day ' + day + ' of 365';
+      document.getElementById('weekday').textContent = selectedDate.toLocaleDateString('en-US', { weekday: 'long' });
+      document.getElementById('full-date').textContent = selectedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      document.getElementById('today-container').style.display = isToday ? 'none' : 'block';
 
-ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
-```
+      var completedCount = 0;
+      var html = '';
 
+      for (var i = 0; i < LISTS.length; i++) {
+        var list = LISTS[i];
+        var data = getReading(list.key, day);
+        var compKey = day + '-' + i;
+        var isComplete = completed[compKey];
+        if (isComplete) completedCount++;
+
+        var url = 'https://www.biblegateway.com/passage/?search=' + encodeURIComponent(data.reading) + '&version=CSB';
+
+        html += '<div class="card' + (isComplete ? ' complete' : '') + '" data-index="' + i + '" style="background:' + list.color + '; border-left-color:' + list.accent + '">';
+        html += '<div class="card-inner">';
+        html += '<div>';
+        html += '<div class="card-label" style="color:' + list.accent + '">' + list.name + '</div>';
+        html += '<a href="' + url + '" target="_blank" class="card-reading' + (isComplete ? ' complete' : '') + '" onclick="event.stopPropagation()">' + data.reading + '</a>';
+        html += '</div>';
+        html += '<div class="checkbox" style="border-color:' + list.accent + '; background:' + (isComplete ? list.accent : 'white') + '">' + (isComplete ? '✓' : '') + '</div>';
+        html += '</div>';
+        html += '<div class="card-cycle">Chapter ' + data.position + ' of ' + data.total + ' in cycle</div>';
+        html += '</div>';
+      }
+
+      document.getElementById('readings').innerHTML = html;
+      document.getElementById('progress-text').textContent = completedCount + '/5 readings complete';
+      document.getElementById('progress-fill').style.width = (completedCount / 5 * 100) + '%';
+    }
+
+    document.getElementById('prev-btn').onclick = function() {
+      selectedDate = new Date(selectedDate.getTime() - 86400000);
+      render();
+    };
+
+    document.getElementById('next-btn').onclick = function() {
+      selectedDate = new Date(selectedDate.getTime() + 86400000);
+      render();
+    };
+
+    document.getElementById('today-btn').onclick = function() {
+      selectedDate = new Date();
+      render();
+    };
+
+    document.getElementById('readings').onclick = function(e) {
+      var card = e.target.closest('.card');
+      if (card && e.target.tagName !== 'A') {
+        var index = parseInt(card.getAttribute('data-index'));
+        var day = getDayOfYear(selectedDate);
+        var key = day + '-' + index;
+        completed[key] = !completed[key];
+        render();
+      }
+    };
+
+    render();
   </script>
+
 </body>
 </html>
