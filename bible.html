@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#2B5797">
+  <title>The 15-Minute Bible</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: Georgia, serif; background: #FAFAFA; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script>
+    const { useState } = React;
+
+```
+// Book data: [name, chapters]
+const GOSPELS_ACTS = [
+  ['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28]
+];
+
+const PENTATEUCH_HISTORY = [
+  ['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34],
+  ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24],
+  ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36],
+  ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10]
+];
+
+const EPISTLES = [
+  ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6],
+  ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5],
+  ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3],
+  ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3],
+  ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]
+];
+
+const WISDOM_POETRY = [
+  ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8]
+];
+
+const PROPHETS = [
+  ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12],
+  ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7],
+  ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]
+];
+
+const LISTS = [
+  { name: 'Gospels & Acts', books: GOSPELS_ACTS, color: '#E8F4E8', accent: '#4A7C4A' },
+  { name: 'Pentateuch & History', books: PENTATEUCH_HISTORY, color: '#FFF8E8', accent: '#8B7355' },
+  { name: 'Epistles', books: EPISTLES, color: '#F0E8F4', accent: '#6B5B7A' },
+  { name: 'Wisdom & Poetry', books: WISDOM_POETRY, color: '#E8F0F4', accent: '#4A6B7C' },
+  { name: 'Prophets', books: PROPHETS, color: '#F4E8E8', accent: '#7C4A4A' }
+];
+
+function buildLookup(books) {
+  const lookup = [];
+  for (const [book, chapters] of books) {
+    for (let ch = 1; ch <= chapters; ch++) {
+      lookup.push(book + ' ' + ch);
+    }
+  }
+  return lookup;
+}
+
+const LOOKUPS = LISTS.map(list => buildLookup(list.books));
+const LIST_LENGTHS = LOOKUPS.map(l => l.length);
+
+function getDayOfYear(date) {
+  const start = new Date(date.getFullYear(), 0, 0);
+  const diff = date - start;
+  return Math.floor(diff / 86400000);
+}
+
+function getReading(listIndex, dayOfYear) {
+  const idx = (dayOfYear - 1) % LIST_LENGTHS[listIndex];
+  return LOOKUPS[listIndex][idx];
+}
+
+function getBibleGatewayUrl(reading) {
+  return 'https://www.biblegateway.com/passage/?search=' + encodeURIComponent(reading) + '&version=CSB';
+}
+
+// Load completed state from localStorage
+function loadCompleted() {
+  try {
+    const saved = localStorage.getItem('bible-completed');
+    return saved ? JSON.parse(saved) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+// Save completed state to localStorage
+function saveCompleted(completed) {
+  try {
+    localStorage.setItem('bible-completed', JSON.stringify(completed));
+  } catch (e) {}
+}
+
+function App() {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [completed, setCompleted] = useState(loadCompleted);
+  
+  const dayOfYear = getDayOfYear(selectedDate);
+  const isToday = selectedDate.toDateString() === new Date().toDateString();
+  
+  const readings = LISTS.map((list, i) => {
+    const reading = getReading(i, dayOfYear);
+    return {
+      ...list,
+      reading,
+      url: getBibleGatewayUrl(reading),
+      listLength: LIST_LENGTHS[i],
+      position: ((dayOfYear - 1) % LIST_LENGTHS[i]) + 1
+    };
+  });
+
+  const toggleComplete = (index) => {
+    const key = dayOfYear + '-' + index;
+    const newCompleted = { ...completed, [key]: !completed[key] };
+    setCompleted(newCompleted);
+    saveCompleted(newCompleted);
+  };
+
+  const goToToday = () => setSelectedDate(new Date());
+  const goToPrev = () => setSelectedDate(new Date(selectedDate.getTime() - 86400000));
+  const goToNext = () => setSelectedDate(new Date(selectedDate.getTime() + 86400000));
+
+  const completedCount = readings.filter((_, i) => completed[dayOfYear + '-' + i]).length;
+
+  return React.createElement('div', { 
+    style: { 
+      fontFamily: 'Georgia, serif',
+      maxWidth: '500px',
+      margin: '0 auto',
+      padding: '20px',
+      background: '#FAFAFA',
+      minHeight: '100vh'
+    }
+  },
+    // Header
+    React.createElement('div', { style: { textAlign: 'center', marginBottom: '24px' } },
+      React.createElement('h1', { 
+        style: { fontSize: '24px', color: '#2B5797', margin: '0 0 4px 0', fontWeight: 'normal' }
+      }, 'The 15-Minute Bible'),
+      React.createElement('p', { style: { color: '#888', fontSize: '14px', margin: 0 } },
+        'Day ' + dayOfYear + ' of ' + (new Date(selectedDate.getFullYear(), 11, 31).getDate() === 31 ? 365 : 366)
+      )
+    ),
+
+    // Date Navigation
+    React.createElement('div', { 
+      style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '24px' }
+    },
+      React.createElement('button', {
+        onClick: goToPrev,
+        style: { background: 'none', border: '1px solid #DDD', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '18px' }
+      }, '←'),
+      React.createElement('div', { style: { textAlign: 'center' } },
+        React.createElement('div', { style: { fontSize: '18px', fontWeight: 'bold' } },
+          selectedDate.toLocaleDateString('en-US', { weekday: 'long' })
+        ),
+        React.createElement('div', { style: { fontSize: '14px', color: '#666' } },
+          selectedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+        )
+      ),
+      React.createElement('button', {
+        onClick: goToNext,
+        style: { background: 'none', border: '1px solid #DDD', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '18px' }
+      }, '→')
+    ),
+
+    // Today button
+    !isToday && React.createElement('div', { style: { textAlign: 'center', marginBottom: '20px' } },
+      React.createElement('button', {
+        onClick: goToToday,
+        style: { background: '#2B5797', color: 'white', border: 'none', borderRadius: '6px', padding: '8px 20px', cursor: 'pointer', fontSize: '14px' }
+      }, 'Go to Today')
+    ),
+
+    // Progress
+    React.createElement('div', { 
+      style: { background: '#E8F0F7', borderRadius: '8px', padding: '12px 16px', marginBottom: '20px', textAlign: 'center' }
+    },
+      React.createElement('span', { style: { fontSize: '14px', color: '#2B5797' } },
+        completedCount + '/5 readings complete'
+      ),
+      React.createElement('div', {
+        style: { height: '6px', background: '#D0E0F0', borderRadius: '3px', marginTop: '8px', overflow: 'hidden' }
+      },
+        React.createElement('div', {
+          style: { height: '100%', width: (completedCount / 5) * 100 + '%', background: '#2B5797', borderRadius: '3px', transition: 'width 0.3s ease' }
+        })
+      )
+    ),
+
+    // Readings
+    React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+      readings.map((item, index) => {
+        const isComplete = completed[dayOfYear + '-' + index];
+        return React.createElement('div', {
+          key: index,
+          onClick: () => toggleComplete(index),
+          style: {
+            background: item.color,
+            borderRadius: '10px',
+            padding: '16px',
+            cursor: 'pointer',
+            borderLeft: '4px solid ' + item.accent,
+            opacity: isComplete ? 0.6 : 1,
+            transition: 'all 0.2s ease'
+          }
+        },
+          React.createElement('div', { 
+            style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }
+          },
+            React.createElement('div', null,
+              React.createElement('div', { 
+                style: { fontSize: '12px', color: item.accent, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }
+              }, item.name),
+              React.createElement('a', {
+                href: item.url,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                onClick: (e) => e.stopPropagation(),
+                style: { fontSize: '20px', fontWeight: 'bold', color: '#333', textDecoration: isComplete ? 'line-through' : 'none' }
+              }, item.reading)
+            ),
+            React.createElement('div', {
+              style: {
+                width: '28px',
+                height: '28px',
+                borderRadius: '50%',
+                border: '2px solid ' + item.accent,
+                background: isComplete ? item.accent : 'white',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '16px'
+              }
+            }, isComplete ? '✓' : '')
+          ),
+          React.createElement('div', { 
+            style: { fontSize: '11px', color: '#888', marginTop: '8px' }
+          }, 'Chapter ' + item.position + ' of ' + item.listLength + ' in cycle')
+        );
+      })
+    ),
+
+    // Footer
+    React.createElement('div', { 
+      style: { marginTop: '24px', textAlign: 'center', fontSize: '12px', color: '#AAA' }
+    }, 'Tap a reading to mark complete')
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+```
+
+  </script>
+</body>
+</html>
