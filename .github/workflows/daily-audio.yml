@@ -1,0 +1,121 @@
+name: Daily audio
+
+# Renders the day's six readings to a single MP3 and publishes it to the podcast
+# feed. 09:00 UTC is 5am Eastern / 2am Pacific, so the date is already correct
+# across the US and the episode is downloaded before a morning commute.
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Date to generate (YYYY-MM-DD), blank for today'
+        required: false
+        type: string
+
+concurrency:
+  group: daily-audio
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  # The listener's timezone -- decides which day's readings get generated.
+  TZ_NAME: America/New_York
+  # Piper voice. Others at https://huggingface.co/rhasspy/piper-voices
+  VOICE: en_US-lessac-medium
+  # 'yahweh' reads the WEB as printed; 'lord' substitutes "the LORD".
+  DIVINE_NAME: yahweh
+  # How many episodes stay in the feed (and as release assets).
+  KEEP_DAYS: '14'
+  RELEASE_TAG: audio
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Install Piper
+        run: pip install --quiet piper-tts
+
+      - name: Cache voice model
+        id: voice-cache
+        uses: actions/cache@v4
+        with:
+          path: voices
+          key: piper-voice-${{ env.VOICE }}
+
+      - name: Download voice model
+        if: steps.voice-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p voices
+          cd voices
+          python -m piper.download_voices "$VOICE"
+
+      - name: Generate episode
+        run: |
+          node audio/generate.mjs \
+            --out build \
+            --tts piper \
+            --voice "voices/${VOICE}.onnx" \
+            --tz "$TZ_NAME" \
+            --divine-name "$DIVINE_NAME" \
+            ${{ inputs.date && format('--date {0}', inputs.date) || '' }}
+
+      - name: Update feed
+        id: feed
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io
+          MEDIA_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}
+        run: |
+          EPISODE=$(ls build/day-*.json | head -1)
+          MP3=$(ls build/day-*.mp3 | head -1)
+          echo "mp3=$MP3" >> "$GITHUB_OUTPUT"
+          node audio/publish.mjs "$EPISODE" | tee publish.log
+          sed -n '/^expired:/,$p' publish.log | tail -n +2 > expired.txt || true
+
+      - name: Publish audio to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A single rolling release holds the audio. Keeping MP3s out of git is
+          # the point -- deleted blobs would still sit in history forever.
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" \
+              --title "Daily audio" \
+              --notes "Rolling ${KEEP_DAYS}-day window of generated readings. Managed by the daily-audio workflow."
+
+          gh release upload "$RELEASE_TAG" "${{ steps.feed.outputs.mp3 }}" --clobber
+
+          while read -r stale; do
+            [ -n "$stale" ] || continue
+            echo "removing expired asset: $stale"
+            gh release delete-asset "$RELEASE_TAG" "$stale" -y || true
+          done < expired.txt
+
+      - name: Commit feed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audio/feed.xml audio/episodes.json
+          if git diff --staged --quiet; then
+            echo "feed unchanged"
+          else
+            git commit -m "Publish audio for $(date -u +%Y-%m-%d)"
+            git push
+          fi

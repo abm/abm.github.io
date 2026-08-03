@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>The 15-Minute Bible</title>
+    <link>https://abm.github.io/bible.html</link>
+    <atom:link href="https://abm.github.io/audio/feed.xml" rel="self" type="application/rss+xml"/>
+    <language>en-us</language>
+    <description>The day&apos;s six readings, read aloud. Six lists run in parallel at their own pace, so the Gospels come round every four months and the Prophets every nine, and Proverbs arrives a few verses at a time rather than a chapter of aphorisms at once. Text is the World English Bible, which is in the public domain.</description>
+    <itunes:summary>The day&apos;s six readings, read aloud. Six lists run in parallel at their own pace, so the Gospels come round every four months and the Prophets every nine, and Proverbs arrives a few verses at a time rather than a chapter of aphorisms at once. Text is the World English Bible, which is in the public domain.</itunes:summary>
+    <itunes:author>The 15-Minute Bible</itunes:author>
+    <itunes:owner><itunes:name>The 15-Minute Bible</itunes:name></itunes:owner>
+    <itunes:image href="https://abm.github.io/audio/cover.png"/>
+    <itunes:category text="Religion &amp; Spirituality"><itunes:category text="Christianity"/></itunes:category>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+    <lastBuildDate>Mon, 03 Aug 2026 03:21:56 GMT</lastBuildDate>
+
+  </channel>
+</rss>
