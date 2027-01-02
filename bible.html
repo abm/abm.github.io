@@ -275,8 +275,8 @@ function psalms() {
 // --- Proverbs: the book that breaks a chapter-a-day plan.
 //
 // Chapters 1-9 are extended discourses, so they keep their own boundaries.
-// The Solomonic and Hezekian collections are independent couplets with no
-// argument running through them, so short even runs cost nothing. The
+// The Solomonic collection is mostly independent couplets, so it reads in short
+// even runs. Hezekiah's collection is grouped by theme. The
 // "thirty sayings" are segmented the way the text numbers itself (22:20),
 // and Agur and Lemuel keep their natural units.
 var P = 'Proverbs';
@@ -305,12 +305,17 @@ function proverbs() {
     label(ranges(P, ['24:23-26', '24:27', '24:28-29', '24:30-34']),
           'Further Sayings of the Wise'),
 
-    label(chunkChapter(P, 25, 1, 28, 4)
-            .concat(ranges(P, ['26:1-3', '26:4-5', '26:6-9', '26:10-12', '26:13-16',
-                               '26:17-19', '26:20-22', '26:23-26', '26:27-28']))
-            .concat(ranges(P, ['27:1-4', '27:5-8', '27:9-12', '27:13-16', '27:17-19',
-                               '27:20-22', '27:23-27']))
-            .concat(chunkChapters(P, 28, 29, 4)),
+    label(ranges(P, [
+      '25:1-7', '25:8-10', '25:11-12', '25:13-15', '25:16-17', '25:18-20', '25:21-22',
+      '25:23-24', '25:25-26', '25:27-28',
+      '26:1-3', '26:4-5', '26:6-9', '26:10-12', '26:13-16', '26:17-19', '26:20-22',
+      '26:23-26', '26:27-28',
+      '27:1-4', '27:5-10', '27:11-14', '27:15-16', '27:17-19', '27:20-22', '27:23-27',
+      '28:1-5', '28:6-11', '28:12-14', '28:15-16', '28:17-18', '28:19-22', '28:23-24',
+      '28:25-26', '28:27-28',
+      '29:1-4', '29:5-7', '29:8-11', '29:12-14', '29:15-18', '29:19-21', '29:22-23',
+      '29:24-27'
+    ]),
           "Hezekiah's Collection"),
 
     label(ranges(P, ['30:1-6', '30:7-9', '30:10', '30:11-14', '30:15-16', '30:17',
@@ -360,6 +365,9 @@ function history(n) {
   let i = (n + CARRY) % (H.length + H_SHORT.length);
   return i < H.length ? at(H, i) : at(H_SHORT, i - H.length);
 }
+// The first pass had 206 readings before Hezekiah's collection was regrouped.
+// Counting later passes from there keeps January 2027 in its place.
+const proverb = d => at(PV, d < 206 ? d : d - 206);
 // Spreads the other epistles evenly through the prophets, about one day in four.
 function mixed(n) {
   const len = PR.length + O.length, before = Math.floor(n * O.length / len), after = Math.floor((n + 1) * O.length / len);
@@ -370,8 +378,8 @@ const NAMES = { gospels: 'Gospels & Acts', history: 'Pentateuch & History', core
 function readings(day) {
   const n = day - START, d = n + CARRY;
   const r = n < 0
-    ? { gospels: at(G, d), history: at(H, d), epistles: at(E26, d), wisdom: at(W, d), proverbs: at(PV, d), prophets: at(PR, d) }
-    : { gospels: at(G, d), history: history(n), core: at(C, n), wisdom: at(W, d), proverbs: at(PV, d), prophets: mixed(n) };
+    ? { gospels: at(G, d), history: at(H, d), epistles: at(E26, d), wisdom: at(W, d), proverbs: proverb(d), prophets: at(PR, d) }
+    : { gospels: at(G, d), history: history(n), core: at(C, n), wisdom: at(W, d), proverbs: proverb(d), prophets: mixed(n) };
   return Object.entries(r).map(([key, v]) => ({ key, name: NAMES[key], ...v }));
 }
 
